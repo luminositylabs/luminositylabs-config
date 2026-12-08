@@ -60,7 +60,7 @@
         <dependency.arquillian.version>1.10.2.Final</dependency.arquillian.version>
         <dependency.arquillian-payara-containers.version>3.1</dependency.arquillian-payara-containers.version>
         <dependency.payara.version>6.2025.11</dependency.payara.version>
-        <dependency.shrinkwrap-resolver.version>3.3.8</dependency.shrinkwrap-resolver.version>
+        <dependency.shrinkwrap-resolver.version>3.3.8.1</dependency.shrinkwrap-resolver.version>
     </properties>
 
     <dependencyManagement>
@@ -173,6 +173,21 @@
                 <configuration>
                     <skip>true</skip> <!-- There are no unit tests at the moment -->
                 </configuration>
+            </plugin>
+            <!-- Configure the shrinkwrap-resolver-maven-plugin to propagate command-line settings into system
+                 properties which can be read by shrinkwrap tests for evaluating which profiles to use when using the
+                 resolver functionality. -->
+            <plugin>
+                <groupId>co.luminositylabs.oss.org.jboss.shrinkwrap.resolver</groupId>
+                <artifactId>shrinkwrap-resolver-maven-plugin</artifactId>
+                <version>${dependency.shrinkwrap-resolver.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>propagate-execution-context</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

@@ -24,6 +24,7 @@ import org.jboss.shrinkwrap.api.ShrinkWrap;
 import org.jboss.shrinkwrap.api.asset.EmptyAsset;
 import org.jboss.shrinkwrap.api.spec.WebArchive;
 import org.jboss.shrinkwrap.resolver.api.maven.Maven;
+import org.jboss.shrinkwrap.resolver.api.maven.MavenResolverSystem;
 import org.jboss.shrinkwrap.resolver.api.maven.PomEquippedResolveStage;
 import org.jboss.shrinkwrap.resolver.api.maven.ScopeType;
 import org.slf4j.Logger;
@@ -33,6 +34,8 @@ import org.testng.annotations.Test;
 
 import jakarta.inject.Inject;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -48,8 +51,37 @@ public class ConfigurationTest extends Arquillian {
 
     @Deployment
     public static Archive<?> createDeployment() {
-        PomEquippedResolveStage resolver = Maven.resolver()
-                .loadPomFromFile("pom.xml");
+        logger.debug("creating deployment...");
+
+        // shrinkwrap-resolver-maven-plugin may have propagated maven execution information into system properties
+        // Read/output properties here to see what shrinkwrap-resolver-maven-plugin properties are set
+        System.getProperties().forEach((k, v) -> {
+            if (k.toString().startsWith("maven")) {
+                logger.debug("{} => {}", k, v);
+            }
+        });
+
+        // check if the user settings.xml is set and readable, and pass that to the resolver if so.
+        final String USER_SETTINGS_SYSPROP_NAME = "maven.execution.user-settings";
+        String userSettingsSysPropValue = System.getProperty(USER_SETTINGS_SYSPROP_NAME, "").strip();
+        Path userSettingsPath = Path.of(userSettingsSysPropValue);
+        final boolean useUserSettings = !userSettingsSysPropValue.isBlank() && Files.isRegularFile(userSettingsPath);
+        final MavenResolverSystem mavenResolverSystem;
+        if (useUserSettings) {
+            logger.debug("configuring resolver with user settings: {}", userSettingsPath);
+            mavenResolverSystem = Maven.configureResolver().fromFile(userSettingsPath.toFile());
+        } else {
+            mavenResolverSystem = Maven.resolver();
+        }
+
+        // check if the active profiles is set, and pass them into the resolver config if they do.
+        final String ACTIVE_PROFILES_SYSPROP_NAME = "maven.execution.active-profiles";
+        String activeProfilesSysPropValue = System.getProperty(ACTIVE_PROFILES_SYSPROP_NAME, "").strip();
+        logger.debug("active profiles per shrinkwrap-resolver-maven-plugin: {}", activeProfilesSysPropValue);
+        String[] activeProfilesArray = activeProfilesSysPropValue.split(",");
+
+        PomEquippedResolveStage resolver = mavenResolverSystem
+                .loadPomFromFile("pom.xml", activeProfilesArray);
         File[] lb = resolver.importDependencies(ScopeType.COMPILE)
                 .resolve("ch.qos.logback:logback-classic")
                 .withTransitivity()
